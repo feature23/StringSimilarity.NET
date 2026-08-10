@@ -58,6 +58,17 @@ namespace F23.StringSimilarity
         /// <returns>The cosine similarity in the range [0, 1]</returns>
         /// <exception cref="T:System.ArgumentNullException">If s1 or s2 is null.</exception>
         public double Similarity(string s1, string s2)
+            => GetSimilarity(s1, s2, k);
+
+        /// <summary>
+        /// Compute the cosine similarity between strings.
+        /// </summary>
+        /// <param name="s1">The first string to compare.</param>
+        /// <param name="s2">The second string to compare.</param>
+        /// <param name="k">The length of the k-shingles (sequences of k characters) to compare.</param>
+        /// <returns>The cosine similarity in the range [0, 1]</returns>
+        /// <exception cref="T:System.ArgumentNullException">If s1 or s2 is null.</exception>
+        public static double GetSimilarity(string s1, string s2, int k = DEFAULT_K)
         {
             if (s1 == null)
             {
@@ -79,7 +90,7 @@ namespace F23.StringSimilarity
                 return 0;
             }
 
-            return Similarity(GetProfile(s1), GetProfile(s2));
+            return GetSimilarity(GetProfile(s1, k), GetProfile(s2, k));
         }
 
         /// <summary>
@@ -131,8 +142,19 @@ namespace F23.StringSimilarity
         /// <returns>1.0 - the cosine similarity in the range [0, 1]</returns>
         /// <exception cref="ArgumentNullException">If s1 or s2 is null.</exception>
         public double Distance(string s1, string s2)
-            => 1.0 - Similarity(s1, s2);
-        
+            => GetDistance(s1, s2, k);
+
+        /// <summary>
+        /// Returns 1.0 - similarity.
+        /// </summary>
+        /// <param name="s1">The first string to compare.</param>
+        /// <param name="s2">The second string to compare.</param>
+        /// <param name="k">The length of the k-shingles (sequences of k characters) to compare.</param>
+        /// <returns>1.0 - the cosine similarity in the range [0, 1]</returns>
+        /// <exception cref="ArgumentNullException">If s1 or s2 is null.</exception>
+        public static double GetDistance(string s1, string s2, int k = DEFAULT_K)
+            => 1.0 - GetSimilarity(s1, s2, k);
+
         /// <summary>
         /// Compute similarity between precomputed profiles. If one of them is empty, the similarity is 0.
         /// </summary>
@@ -140,6 +162,10 @@ namespace F23.StringSimilarity
         /// <param name="profile2"></param>
         /// <returns></returns>
         public double Similarity(IDictionary<string, int> profile1, IDictionary<string, int> profile2)
+            => GetSimilarity(profile1, profile2);
+
+        /// <inheritdoc cref="Similarity(IDictionary{string, int}, IDictionary{string, int})"/>
+        public static double GetSimilarity(IDictionary<string, int> profile1, IDictionary<string, int> profile2)
         {
             if (profile1.Count == 0 || profile2.Count == 0)
             {
