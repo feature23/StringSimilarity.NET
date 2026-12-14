@@ -90,37 +90,6 @@ namespace F23.StringSimilarity
         /// <returns>The Jaro-Winkler similarity in the range [0, 1]</returns>
         /// <exception cref="ArgumentNullException">If s1 or s2 is null.</exception>
         public static double GetSimilarity(string s1, string s2, double threshold = DEFAULT_THRESHOLD)
-            => GetSimilarity(s1.AsSpan(), s2.AsSpan(), threshold);
-
-        /// <summary>
-        /// Calculates the similarity between two sequences using the Jaro-Winkler distance metric.
-        /// </summary>
-        /// <remarks>The similarity is calculated using the Jaro-Winkler distance, which is a measure of
-        /// similarity between two sequences. The result is adjusted based on common prefixes to give higher scores to
-        /// sequences that share a common prefix.</remarks>
-        /// <typeparam name="T">The type of elements in the sequences. Must implement <see cref="IEquatable{T}"/>.</typeparam>
-        /// <param name="s1">The first sequence to compare. Cannot be null.</param>
-        /// <param name="s2">The second sequence to compare. Cannot be null.</param>
-        /// <returns>A value between 0 and 1 representing the similarity between the two sequences, where 1 indicates identical
-        /// sequences and 0 indicates no similarity.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="s1"/> or <paramref name="s2"/> is null.</exception>
-        public double Similarity<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
-            where T : IEquatable<T>
-            => GetSimilarity(s1, s2, Threshold);
-
-        /// <summary>
-        /// Calculates the similarity between two sequences using the Jaro-Winkler distance metric.
-        /// </summary>
-        /// <typeparam name="T">The type of elements in the sequences. Must implement <see cref="IEquatable{T}"/>.</typeparam>
-        /// <param name="s1">The first sequence to compare. Cannot be null.</param>
-        /// <param name="s2">The second sequence to compare. Cannot be null.</param>
-        /// <param name="threshold">The threshold used for adding the Winkler bonus. Set to a
-        /// negative value to get the Jaro similarity.</param>
-        /// <returns>A value between 0 and 1 representing the similarity between the two sequences, where 1 indicates identical
-        /// sequences and 0 indicates no similarity.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="s1"/> or <paramref name="s2"/> is null.</exception>
-        public static double GetSimilarity<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2, double threshold = DEFAULT_THRESHOLD)
-            where T : IEquatable<T>
         {
             if (s1 == null)
             {
@@ -132,6 +101,37 @@ namespace F23.StringSimilarity
                 throw new ArgumentNullException(nameof(s2));
             }
 
+            return GetSimilarity(s1.AsSpan(), s2.AsSpan(), threshold);
+        }
+
+        /// <summary>
+        /// Calculates the similarity between two sequences using the Jaro-Winkler distance metric.
+        /// </summary>
+        /// <remarks>The similarity is calculated using the Jaro-Winkler distance, which is a measure of
+        /// similarity between two sequences. The result is adjusted based on common prefixes to give higher scores to
+        /// sequences that share a common prefix.</remarks>
+        /// <typeparam name="T">The type of elements in the sequences. Must implement <see cref="IEquatable{T}"/>.</typeparam>
+        /// <param name="s1">The first sequence to compare.</param>
+        /// <param name="s2">The second sequence to compare.</param>
+        /// <returns>A value between 0 and 1 representing the similarity between the two sequences, where 1 indicates identical
+        /// sequences and 0 indicates no similarity.</returns>
+        public double Similarity<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
+            where T : IEquatable<T>
+            => GetSimilarity(s1, s2, Threshold);
+
+        /// <summary>
+        /// Calculates the similarity between two sequences using the Jaro-Winkler distance metric.
+        /// </summary>
+        /// <typeparam name="T">The type of elements in the sequences. Must implement <see cref="IEquatable{T}"/>.</typeparam>
+        /// <param name="s1">The first sequence to compare.</param>
+        /// <param name="s2">The second sequence to compare.</param>
+        /// <param name="threshold">The threshold used for adding the Winkler bonus. Set to a
+        /// negative value to get the Jaro similarity.</param>
+        /// <returns>A value between 0 and 1 representing the similarity between the two sequences, where 1 indicates identical
+        /// sequences and 0 indicates no similarity.</returns>
+        public static double GetSimilarity<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2, double threshold = DEFAULT_THRESHOLD)
+            where T : IEquatable<T>
+        {
             if (s1.SequenceEqual(s2))
             {
                 return 1f;
