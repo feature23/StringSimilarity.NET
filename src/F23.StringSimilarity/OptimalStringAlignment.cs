@@ -57,28 +57,6 @@ namespace F23.StringSimilarity
 
         /// <inheritdoc cref="Distance(string, string)"/>
         public static double GetDistance(string s1, string s2)
-            => GetDistance(s1.AsSpan(), s2.AsSpan());
-
-        /// <summary>
-        /// Calculates the Damerau-Levenshtein distance between two sequences.
-        /// </summary>
-        /// <remarks>The Damerau-Levenshtein distance is a metric for measuring the difference between two
-        /// sequences. It  extends the Levenshtein distance by allowing transpositions of adjacent characters as a
-        /// single edit  operation. This method is case-sensitive for sequences of characters.</remarks>
-        /// <typeparam name="T">The type of elements in the sequences. The type must implement <see cref="IEquatable{T}"/>.</typeparam>
-        /// <param name="s1">The first sequence to compare. Cannot be null.</param>
-        /// <param name="s2">The second sequence to compare. Cannot be null.</param>
-        /// <returns>The Damerau-Levenshtein distance between the two sequences, which represents the minimum number of 
-        /// single-character edits (insertions, deletions, substitutions, or transpositions) required to transform  one
-        /// sequence into the other.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="s1"/> or <paramref name="s2"/> is null.</exception>
-        public double Distance<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
-            where T : IEquatable<T>
-            => GetDistance(s1, s2);
-
-        /// <inheritdoc cref="Distance{T}(ReadOnlySpan{T}, ReadOnlySpan{T})"/>
-        public static double GetDistance<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
-            where T : IEquatable<T>
         {
             if (s1 == null)
             {
@@ -90,6 +68,29 @@ namespace F23.StringSimilarity
                 throw new ArgumentNullException(nameof(s2));
             }
 
+            return GetDistance(s1.AsSpan(), s2.AsSpan());
+        }
+
+        /// <summary>
+        /// Calculates the Damerau-Levenshtein distance between two sequences.
+        /// </summary>
+        /// <remarks>The Damerau-Levenshtein distance is a metric for measuring the difference between two
+        /// sequences. It  extends the Levenshtein distance by allowing transpositions of adjacent characters as a
+        /// single edit  operation. This method is case-sensitive for sequences of characters.</remarks>
+        /// <typeparam name="T">The type of elements in the sequences. The type must implement <see cref="IEquatable{T}"/>.</typeparam>
+        /// <param name="s1">The first sequence to compare.</param>
+        /// <param name="s2">The second sequence to compare.</param>
+        /// <returns>The Damerau-Levenshtein distance between the two sequences, which represents the minimum number of 
+        /// single-character edits (insertions, deletions, substitutions, or transpositions) required to transform  one
+        /// sequence into the other.</returns>
+        public double Distance<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
+            where T : IEquatable<T>
+            => GetDistance(s1, s2);
+
+        /// <inheritdoc cref="Distance{T}(ReadOnlySpan{T}, ReadOnlySpan{T})"/>
+        public static double GetDistance<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
+            where T : IEquatable<T>
+        {
             if (s1.SequenceEqual(s2))
             {
                 return 0;

@@ -29,6 +29,10 @@ using F23.StringSimilarity.Interfaces;
 
 namespace F23.StringSimilarity
 {
+    /// <summary>
+    /// Cosine similarity between strings, computed on their profiles of k-shingles
+    /// (sequences of k characters).
+    /// </summary>
     public class Cosine : ShingleBased, INormalizedStringSimilarity, INormalizedStringDistance
     {
         /// <summary>

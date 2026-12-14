@@ -81,7 +81,19 @@ namespace F23.StringSimilarity
 
         /// <inheritdoc cref="Distance(string, string, int)"/>
         public static double GetDistance(string s1, string s2, int limit)
-            => GetDistance(s1.AsSpan(), s2.AsSpan(), limit);
+        {
+            if (s1 == null)
+            {
+                throw new ArgumentNullException(nameof(s1));
+            }
+
+            if (s2 == null)
+            {
+                throw new ArgumentNullException(nameof(s2));
+            }
+
+            return GetDistance(s1.AsSpan(), s2.AsSpan(), limit);
+        }
 
         /// <summary>
         /// Calculates the distance between two sequences of elements.
@@ -109,14 +121,13 @@ namespace F23.StringSimilarity
         /// (insertions, deletions, or substitutions) required to transform one sequence into the other. This method is
         /// optimized to stop processing early if the distance exceeds the specified <paramref name="limit"/>.</remarks>
         /// <typeparam name="T">The type of elements in the sequences. The type must implement <see cref="IEquatable{T}"/>.</typeparam>
-        /// <param name="s1">The first sequence to compare. Cannot be null.</param>
-        /// <param name="s2">The second sequence to compare. Cannot be null.</param>
+        /// <param name="s1">The first sequence to compare.</param>
+        /// <param name="s2">The second sequence to compare.</param>
         /// <param name="limit">The maximum distance to calculate. If the edit distance exceeds this value, the method returns <paramref
         /// name="limit"/>.</param>
         /// <returns>The edit distance between <paramref name="s1"/> and <paramref name="s2"/>. If the sequences are identical,
         /// the result is 0. If the distance exceeds <paramref name="limit"/>, the method returns <paramref
         /// name="limit"/>.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="s1"/> or <paramref name="s2"/> is null.</exception>
         public double Distance<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2, int limit)
             where T : IEquatable<T>
             => GetDistance(s1, s2, limit);
@@ -125,16 +136,6 @@ namespace F23.StringSimilarity
         public static double GetDistance<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2, int limit)
             where T : IEquatable<T>
         {
-            if (s1 == null)
-            {
-                throw new ArgumentNullException(nameof(s1));
-            }
-
-            if (s2 == null)
-            {
-                throw new ArgumentNullException(nameof(s2));
-            }
-
             if (s1.SequenceEqual(s2))
             {
                 return 0;
