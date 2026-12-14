@@ -28,7 +28,7 @@
       }
     ],
     "output": "_site",
-    "template": [ "default", "modern" ],
+    "template": [ "default", "modern", "template" ],
     "globalMetadata": {
       "_appName": "StringSimilarity.NET",
       "_appTitle": "StringSimilarity.NET",

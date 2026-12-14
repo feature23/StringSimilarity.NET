@@ -1,0 +1,6 @@
+/* Keep the PNG logo within the navbar height (the modern template assumes an SVG logo). */
+#logo {
+  height: 40px;
+  width: auto;
+  margin-right: 0.5rem;
+}
