@@ -23,6 +23,7 @@
  */
 
 using System;
+using System.Linq;
 using System.Diagnostics.CodeAnalysis;
 using F23.StringSimilarity.Tests.TestUtil;
 using Xunit;
@@ -81,5 +82,29 @@ namespace F23.StringSimilarity.Tests
             var instance = new Levenshtein();
             NullEmptyTests.TestDistance(instance);
         }
+
+#if NET
+        /// <summary>
+        /// StringSimilarity.NET specific. Strings are compared by UTF-16 code unit,
+        /// so a character outside the BMP (a surrogate pair) counts as two edits.
+        /// Comparing sequences of <see cref="System.Text.Rune"/> counts it as one.
+        /// Mirrors the "Unicode representation" section of the README.
+        /// </summary>
+        [Fact]
+        public void TestSurrogatePairsAndRunes()
+        {
+            var l = new Levenshtein();
+
+            string s1 = "I \u2764 cats";       // ❤ (U+2764) is a single UTF-16 code unit
+            string s2 = "I \U0001F600 cats";   // 😀 (U+1F600) is a surrogate pair
+
+            Assert.Equal(2.0, l.Distance(s1, s2));
+
+            var r1 = s1.EnumerateRunes().ToArray();
+            var r2 = s2.EnumerateRunes().ToArray();
+
+            Assert.Equal(1.0, l.Distance<System.Text.Rune>(r1, r2));
+        }
+#endif
     }
 }

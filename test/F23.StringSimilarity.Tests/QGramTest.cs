@@ -22,6 +22,7 @@
  * THE SOFTWARE.
  */
 
+using System;
 using System.Diagnostics.CodeAnalysis;
 using F23.StringSimilarity.Tests.TestUtil;
 using Xunit;
@@ -62,6 +63,27 @@ namespace F23.StringSimilarity.Tests
             Assert.Equal(2.0, instance.Distance("foo", ""), 1);
 
             NullEmptyTests.AssertArgumentNullExceptions(instance);
+        }
+
+        /// <summary>
+        /// Default constructor (shingle size 3).
+        /// </summary>
+        [Fact]
+        public void TestDefaultK()
+        {
+            var instance = new QGram();
+            // ABCD: {ABC, BCD}; ABCE: {ABC, BCE} => L1 norm = 2
+            Assert.Equal(expected: 2.0, actual: instance.Distance("ABCD", "ABCE"));
+        }
+
+        /// <summary>
+        /// The shingle size must be positive.
+        /// </summary>
+        [Fact]
+        public void TestInvalidK()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new QGram(0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new QGram(-1));
         }
 
         /// <summary>

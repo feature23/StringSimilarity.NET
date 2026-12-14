@@ -18,6 +18,7 @@ A library implementing different string similarity and distance measures. A doze
 * [Overview](#overview)
 * [Normalized, metric, similarity and distance](#normalized-metric-similarity-and-distance)
 * [Shingles (n-gram) based similarity and distance](#shingles-n-gram-based-similarity-and-distance)
+* [Unicode representation](#unicode-representation)
 * [Levenshtein](#levenshtein)
 * [Normalized Levenshtein](#normalized-levenshtein)
 * [Weighted Levenshtein](#weighted-levenshtein)
@@ -99,6 +100,36 @@ Some ot them, like jaccard, consider strings as sets of shingles, and don't cons
 For these algorithms, another use case is possible when dealing with large datasets:
 1. compute the set or profile representation of all the strings
 2. compute the similarity between sets or profiles
+
+## Unicode representation
+
+The `string` overloads in this library compare strings using `string.Length` and the string indexer. These expose **UTF-16 code units**, not Unicode code points (`Rune`) or user-perceived characters (grapheme clusters).
+
+As a result, a character outside the Basic Multilingual Plane (for example most emoji) is stored as a surrogate pair and takes up two positions in the computation. For such text, the code-unit distance can differ from a code-point- or grapheme-based distance:
+
+```cs
+var l = new Levenshtein();
+
+// "❤" (U+2764) is one UTF-16 code unit, "😀" (U+1F600) is two,
+// so this is 1 substitution + 1 insertion = 2
+Console.WriteLine(l.Distance("I ❤ cats", "I 😀 cats"));
+```
+
+This does not change the algorithms themselves; it only defines what counts as a "character". If you need code-point or grapheme semantics, split the input into the units you want before computing the distance:
+
+- **Code points**: on .NET Core 3.0 and later, use `string.EnumerateRunes()`. The algorithms with generic `ReadOnlySpan<T>` overloads (Levenshtein, Normalized Levenshtein, Damerau-Levenshtein, Optimal String Alignment, Jaro-Winkler, LCS and Metric LCS) can then compare the runes directly:
+
+  ```cs
+  var r1 = "I ❤ cats".EnumerateRunes().ToArray();
+  var r2 = "I 😀 cats".EnumerateRunes().ToArray();
+
+  // 1 substitution = 1
+  Console.WriteLine(l.Distance<Rune>(r1, r2));
+  ```
+
+- **Grapheme clusters**: use `StringInfo` (for example `StringInfo.GetTextElementEnumerator`) to split the text into text elements.
+
+For background on code units, code points and graphemes, see [Character encoding in .NET](https://learn.microsoft.com/dotnet/standard/base-types/character-encoding-introduction) and [the Unicode Standard](https://unicode.org/standard/).
 
 ## Levenshtein
 The Levenshtein distance between two words is the minimum number of single-character edits (insertions, deletions or substitutions) required to change one word into the other.
@@ -345,11 +376,11 @@ public class Program
 {
     public static void Main(string[] args)
     {   
-        // produces 0.583333
+        // produces approximately 0.583333
         var twogram = new NGram(2);
         Console.WriteLine(twogram.Distance("ABCD", "ABTUIO"));
         
-        // produces 0.97222
+        // produces approximately 0.027778
         string s1 = "Adobe CreativeSuite 5 Master Collection from cheap 4zp";
         string s2 = "Adobe CreativeSuite 5 Master Collection from cheap d1x";
         var ngram = new NGram(4);

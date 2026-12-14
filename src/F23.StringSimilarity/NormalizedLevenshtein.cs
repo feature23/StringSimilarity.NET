@@ -87,11 +87,6 @@ namespace F23.StringSimilarity
 
             int m_len = Math.Max(s1.Length, s2.Length);
 
-            if (m_len == 0)
-            {
-                return 0.0;
-            }
-
             return Levenshtein.GetDistance(s1, s2) / m_len;
         }
 

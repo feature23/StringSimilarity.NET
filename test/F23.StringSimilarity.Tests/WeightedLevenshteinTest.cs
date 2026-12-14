@@ -85,6 +85,36 @@ namespace F23.StringSimilarity.Tests
             NullEmptyTests.TestDistance(instance);
         }
 
+        [Fact]
+        public void EmptyStringsUseCharacterInsertionCosts()
+        {
+            var instance = new WeightedLevenshtein(new UnitCharSub(), new AsymmetricInsDel());
+
+            Assert.Equal(2.5, instance.Distance("", "ab"), 6);
+            Assert.Equal(2.5, instance.Distance("", "ab", double.MaxValue), 6);
+        }
+
+        [Fact]
+        public void EmptyStringsUseCharacterDeletionCosts()
+        {
+            var instance = new WeightedLevenshtein(new UnitCharSub(), new AsymmetricInsDel());
+
+            Assert.Equal(4.75, instance.Distance("ab", ""), 6);
+            Assert.Equal(4.75, instance.Distance("ab", "", double.MaxValue), 6);
+        }
+
+        private class UnitCharSub : ICharacterSubstitution
+        {
+            public double Cost(char c1, char c2) => 1.0;
+        }
+
+        private class AsymmetricInsDel : ICharacterInsDel
+        {
+            public double InsertionCost(char c) => c == 'a' ? 0.5 : 2.0;
+
+            public double DeletionCost(char c) => c == 'a' ? 0.75 : 4.0;
+        }
+
         private class ExampleCharSub : ICharacterSubstitution
         {
             public double Cost(char c1, char c2)
