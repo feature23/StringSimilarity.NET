@@ -68,6 +68,7 @@ namespace F23.StringSimilarity
         /// <param name="k">The length of the k-shingles (sequences of k characters) to compare.</param>
         /// <returns>The cosine similarity in the range [0, 1]</returns>
         /// <exception cref="T:System.ArgumentNullException">If s1 or s2 is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">If k is less than or equal to 0.</exception>
         public static double GetSimilarity(string s1, string s2, int k = DEFAULT_K)
         {
             if (s1 == null)
@@ -79,6 +80,8 @@ namespace F23.StringSimilarity
             {
                 throw new ArgumentNullException(nameof(s2));
             }
+
+            ThrowIfInvalidK(k);
 
             if (s1.Equals(s2))
             {
@@ -152,6 +155,7 @@ namespace F23.StringSimilarity
         /// <param name="k">The length of the k-shingles (sequences of k characters) to compare.</param>
         /// <returns>1.0 - the cosine similarity in the range [0, 1]</returns>
         /// <exception cref="ArgumentNullException">If s1 or s2 is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">If k is less than or equal to 0.</exception>
         public static double GetDistance(string s1, string s2, int k = DEFAULT_K)
             => 1.0 - GetSimilarity(s1, s2, k);
 

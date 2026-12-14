@@ -54,12 +54,17 @@ namespace F23.StringSimilarity
         /// <exception cref="ArgumentOutOfRangeException">If k is less than or equal to 0.</exception>
         protected ShingleBased(int k)
         {
+            ThrowIfInvalidK(k);
+
+            this.k = k;
+        }
+
+        internal static void ThrowIfInvalidK(int k)
+        {
             if (k <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(k), "k should be positive!");
             }
-
-            this.k = k;
         }
 
         /// <summary>
@@ -91,10 +96,7 @@ namespace F23.StringSimilarity
         /// <exception cref="ArgumentOutOfRangeException">If k is less than or equal to 0.</exception>
         public static Dictionary<string, int> GetProfile(string s, int k)
         {
-            if (k <= 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(k), "k should be positive!");
-            }
+            ThrowIfInvalidK(k);
 
             var shingles = new Dictionary<string, int>();
 

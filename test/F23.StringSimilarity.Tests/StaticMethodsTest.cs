@@ -175,6 +175,30 @@ namespace F23.StringSimilarity.Tests
                 WeightedLevenshtein.GetDistance(S1, S2, charSub, insDel, 1.0));
         }
 
+        [Fact]
+        public void TestWeightedLevenshteinNullCharacterSubstitution()
+        {
+            Assert.Throws<ArgumentNullException>(() => WeightedLevenshtein.GetDistance("ab", "ab", null));
+            Assert.Throws<ArgumentNullException>(() => WeightedLevenshtein.GetDistance("ab", "ac", null));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        public void TestShingleBasedInvalidK(int k)
+        {
+            foreach (var s2 in new[] { "abc", "abd" })
+            {
+                Assert.Throws<ArgumentOutOfRangeException>(() => Cosine.GetSimilarity("abc", s2, k));
+                Assert.Throws<ArgumentOutOfRangeException>(() => Cosine.GetDistance("abc", s2, k));
+                Assert.Throws<ArgumentOutOfRangeException>(() => Jaccard.GetSimilarity("abc", s2, k));
+                Assert.Throws<ArgumentOutOfRangeException>(() => Jaccard.GetDistance("abc", s2, k));
+                Assert.Throws<ArgumentOutOfRangeException>(() => SorensenDice.GetSimilarity("abc", s2, k));
+                Assert.Throws<ArgumentOutOfRangeException>(() => SorensenDice.GetDistance("abc", s2, k));
+                Assert.Throws<ArgumentOutOfRangeException>(() => QGram.GetDistance("abc", s2, k));
+            }
+        }
+
         private class ExampleCharSub : ICharacterSubstitution
         {
             public double Cost(char c1, char c2) => c1 == 't' && c2 == 'r' ? 0.5 : 1.0;

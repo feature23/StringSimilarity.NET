@@ -100,7 +100,7 @@ namespace F23.StringSimilarity
         /// Set this to Double.MaxValue if you want to run the
         /// calculation to completion in every case.</param>
         /// <returns>The computed weighted Levenshtein distance.</returns>
-        /// <exception cref="ArgumentNullException">If s1 or s2 is null.</exception>
+        /// <exception cref="ArgumentNullException">If s1, s2 or characterSubstitution is null.</exception>
         public static double GetDistance(string s1, string s2,
             ICharacterSubstitution characterSubstitution,
             ICharacterInsDel characterInsDel = null,
@@ -114,6 +114,11 @@ namespace F23.StringSimilarity
             if (s2 == null)
             {
                 throw new ArgumentNullException(nameof(s2));
+            }
+
+            if (characterSubstitution == null)
+            {
+                throw new ArgumentNullException(nameof(characterSubstitution));
             }
 
             if (s1.Equals(s2))
