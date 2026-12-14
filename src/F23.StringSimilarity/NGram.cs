@@ -117,7 +117,7 @@ namespace F23.StringSimilarity
             {
                 for (int i1 = 0, ni = Math.Min(sl, tl); i1 < ni; i1++)
                 {
-                    if (s0[i1] == s1[i1])
+                    if (s0[i1] != s1[i1])
                     {
                         cost++;
                     }

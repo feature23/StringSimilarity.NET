@@ -128,12 +128,22 @@ namespace F23.StringSimilarity
 
             if (s1.Length == 0)
             {
-                return s2.Length;
+                double cost = 0;
+                foreach (char c in s2)
+                {
+                    cost += InsertionCost(characterInsDel, c);
+                }
+                return cost;
             }
 
             if (s2.Length == 0)
             {
-                return s1.Length;
+                double cost = 0;
+                foreach (char c in s1)
+                {
+                    cost += DeletionCost(characterInsDel, c);
+                }
+                return cost;
             }
 
             // create two work vectors of floating point (i.e. weighted) distances
