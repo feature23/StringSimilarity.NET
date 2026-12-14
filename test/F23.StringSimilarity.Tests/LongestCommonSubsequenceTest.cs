@@ -66,6 +66,31 @@ namespace F23.StringSimilarity.Tests
             Assert.Throws<ArgumentNullException>(() => instance.Length("AGCAT", null));
         }
 
+        [InlineData(254)]
+        [InlineData(255)]
+        [InlineData(256)]
+        [InlineData(300)]
+        [InlineData(1000)]
+        [Theory]
+        public void TestLongInputs(int length)
+        {
+            // Lengths around and past the stack-allocation threshold, so both
+            // stack-allocated and pooled rows are exercised.
+            var instance = new LongestCommonSubsequence();
+            string a = new string('a', length);
+            string b = new string('b', length);
+
+            // a is a subsequence of a + "b": one insertion
+            Assert.Equal(length, instance.Length(a, a + "b"));
+            Assert.Equal(1.0, actual: instance.Distance(a, a + "b"));
+
+            // Equal strings leave large values in the rows. Nothing in common
+            // must still give 0, so a reused pooled row has to be cleared first.
+            Assert.Equal(length, instance.Length(a, a));
+            Assert.Equal(0, instance.Length(a, b));
+            Assert.Equal(2.0 * length, actual: instance.Distance(a, b));
+        }
+
         [Fact]
         public void NullEmptyDistanceTest()
         {
