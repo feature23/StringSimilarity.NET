@@ -34,6 +34,7 @@
       "_appTitle": "StringSimilarity.NET",
       "_appLogoPath": "images/logo.png",
       "_appFaviconPath": "images/logo.png",
+      "_appFooter": "An open-source project by <a href=\"https://www.feature23.com\">feature[23]</a>",
       "_enableSearch": true,
       "_gitContribute": {
         "repo": "https://github.com/feature23/StringSimilarity.NET",
