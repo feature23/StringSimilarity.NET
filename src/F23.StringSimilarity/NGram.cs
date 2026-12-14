@@ -23,7 +23,9 @@
  */
 
 using System;
+using System.Buffers;
 using F23.StringSimilarity.Interfaces;
+using F23.StringSimilarity.Support;
 // ReSharper disable ConvertIfStatementToReturnStatement
 // ReSharper disable SuggestVarOrType_Elsewhere
 // ReSharper disable JoinDeclarationAndInitializer
@@ -98,7 +100,6 @@ namespace F23.StringSimilarity
                 throw new ArgumentNullException(nameof(s1));
             }
 
-            const char special = '\n';
             int sl = s0.Length;
             int tl = s1.Length;
 
@@ -125,10 +126,45 @@ namespace F23.StringSimilarity
                 return (float)cost / Math.Max(sl, tl);
             }
 
-            char[] sa = new char[sl + n - 1];
-            float[] p; // 'previous' cost array, horizontally
-            float[] d; // Cost array, horizontally
-            // SSNET removed unneeded: float[] d2; // Placeholder to assist in swapping p and d
+            // SSNET specific: stack-allocate the work buffers for short inputs, rent them otherwise
+            int saLength = sl + n - 1;
+
+            if (sl + n <= StackBuffer.MaxLength)
+            {
+                Span<char> sa = stackalloc char[saLength];
+                Span<char> prefixedNGram = stackalloc char[n];
+                Span<float> p = stackalloc float[sl + 1];
+                Span<float> d = stackalloc float[sl + 1];
+                return DistanceCore(s0, s1, n, sa, prefixedNGram, p, d);
+            }
+
+            char[] rentedChars = ArrayPool<char>.Shared.Rent(saLength + n);
+            float[] rentedFloats = ArrayPool<float>.Shared.Rent((sl + 1) * 2);
+            try
+            {
+                return DistanceCore(s0, s1, n,
+                    rentedChars.AsSpan(0, saLength),
+                    rentedChars.AsSpan(saLength, n),
+                    rentedFloats.AsSpan(0, sl + 1),
+                    rentedFloats.AsSpan(sl + 1, sl + 1));
+            }
+            finally
+            {
+                ArrayPool<char>.Shared.Return(rentedChars);
+                ArrayPool<float>.Shared.Return(rentedFloats);
+            }
+        }
+
+        private static double DistanceCore(string s0, string s1, int n,
+            Span<char> sa,
+            Span<char> prefixedNGram,
+            Span<float> p, // 'previous' cost array, horizontally
+            Span<float> d) // Cost array, horizontally
+        {
+            const char special = '\n';
+            int sl = s0.Length;
+            int tl = s1.Length;
+            int cost;
 
             // Construct sa with prefix
             for (int i1 = 0; i1 < sa.Length; i1++)
@@ -142,14 +178,11 @@ namespace F23.StringSimilarity
                     sa[i1] = s0[i1 - n + 1];
                 }
             }
-            p = new float[sl + 1];
-            d = new float[sl + 1];
-
             // Indexes into strings s and t
             int i; // Iterates through source
             int j; // Iterates through target
 
-            char[] t_j = new char[n]; // jth n-gram of t
+            ReadOnlySpan<char> t_j; // jth n-gram of t
 
             for (i = 0; i <= sl; i++)
             {
@@ -163,16 +196,18 @@ namespace F23.StringSimilarity
                 {
                     for (int ti = 0; ti < n - j; ti++)
                     {
-                        t_j[ti] = special; // Add prefix
+                        prefixedNGram[ti] = special; // Add prefix
                     }
                     for (int ti = n - j; ti < n; ti++)
                     {
-                        t_j[ti] = s1[ti - (n - j)];
+                        prefixedNGram[ti] = s1[ti - (n - j)];
                     }
+                    t_j = prefixedNGram;
                 }
                 else
                 {
-                    t_j = s1.Substring(j - n, n).ToCharArray();
+                    // SSNET specific: slice the n-gram instead of copying it to a new array
+                    t_j = s1.AsSpan(j - n, n);
                 }
                 d[0] = j;
                 for (i = 1; i <= sl; i++)
@@ -197,7 +232,10 @@ namespace F23.StringSimilarity
                     d[i] = Math.Min(Math.Min(d[i - 1] + 1, p[i] + 1), p[i - 1] + ec);
                 }
                 // Copy current distance counts to 'previous row' distance counts
-                (p, d) = (d, p); // SSNET specific: swap p and d using tuples
+                // SSNET specific: swap the spans (a tuple swap cannot hold spans)
+                Span<float> temp = p;
+                p = d;
+                d = temp;
             }
 
             // Our last action in the above loop was to switch d and p, so p now

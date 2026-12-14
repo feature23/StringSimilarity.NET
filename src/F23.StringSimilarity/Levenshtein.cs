@@ -23,7 +23,9 @@
  */
 
 using System;
+using System.Buffers;
 using F23.StringSimilarity.Interfaces;
+using F23.StringSimilarity.Support;
 // ReSharper disable SuggestVarOrType_Elsewhere
 // ReSharper disable TooWideLocalVariableScope
 
@@ -152,10 +154,30 @@ namespace F23.StringSimilarity
             }
 
             // create two work vectors of integer distances
-            int[] v0 = new int[s2.Length + 1];
-            int[] v1 = new int[s2.Length + 1];
-            // SSNET: removed unneeded int[] vtemp;
+            // SSNET specific: stack-allocate the work vectors for short inputs, rent them otherwise
+            int length = s2.Length + 1;
 
+            if (length <= StackBuffer.MaxLength)
+            {
+                Span<int> v0 = stackalloc int[length];
+                Span<int> v1 = stackalloc int[length];
+                return DistanceCore(s1, s2, limit, v0, v1);
+            }
+
+            int[] rented = ArrayPool<int>.Shared.Rent(length * 2);
+            try
+            {
+                return DistanceCore(s1, s2, limit, rented.AsSpan(0, length), rented.AsSpan(length, length));
+            }
+            finally
+            {
+                ArrayPool<int>.Shared.Return(rented);
+            }
+        }
+
+        private static int DistanceCore<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2, int limit, Span<int> v0, Span<int> v1)
+            where T : IEquatable<T>
+        {
             // initialize v0 (the previous row of distances)
             // this row is A[0][i]: edit distance for an empty s
             // the distance is just the number of characters to delete from t
@@ -200,7 +222,10 @@ namespace F23.StringSimilarity
                 // System.arraycopy(v1, 0, v0, 0, v0.length);
 
                 // Flip references to current and previous row
-                (v0, v1) = (v1, v0); // SSNET specific: Swap v0 and v1 using tuples
+                // SSNET specific: swap the spans (a tuple swap cannot hold spans)
+                Span<int> vtemp = v0;
+                v0 = v1;
+                v1 = vtemp;
             }
 
             return v0[s2.Length];

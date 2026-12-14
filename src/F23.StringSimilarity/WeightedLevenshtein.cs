@@ -23,6 +23,7 @@
  */
 
 using System;
+using System.Buffers;
 using System.Threading;
 using F23.StringSimilarity.Interfaces;
 // ReSharper disable SuggestVarOrType_Elsewhere
@@ -147,17 +148,41 @@ namespace F23.StringSimilarity
             }
 
             // create two work vectors of floating point (i.e. weighted) distances
-            double[] v0 = new double[s2.Length + 1];
-            double[] v1 = new double[s2.Length + 1];
-            // SSNET: removed unneeded double[] vtemp;
+            // SSNET specific: both vectors live in one buffer rented from the shared pool.
+            // Benchmarks showed this to be faster than separate vectors (fewer values
+            // live across the cost callbacks in the inner loop), and, unlike the other
+            // algorithms, faster than stack-allocating the buffer for short inputs.
+            int length = s2.Length + 1;
+
+            double[] rented = ArrayPool<double>.Shared.Rent(length * 2);
+            try
+            {
+                return DistanceCore(s1, s2, characterSubstitution, characterInsDel, limit,
+                    rented.AsSpan(0, length * 2));
+            }
+            finally
+            {
+                ArrayPool<double>.Shared.Return(rented);
+            }
+        }
+
+        private static double DistanceCore(string s1, string s2,
+            ICharacterSubstitution characterSubstitution,
+            ICharacterInsDel characterInsDel,
+            double limit,
+            Span<double> rows)
+        {
+            // Offsets into rows of v0 (the previous row) and v1 (the current row)
+            int v0 = 0;
+            int v1 = s2.Length + 1;
 
             // initialize v0 (the previous row of distances)
             // this row is A[0][i]: edit distance for an empty s1
             // the distance is the cost of inserting each character of s2
-            v0[0] = 0;
-            for (int i = 1; i < v0.Length; i++)
+            rows[v0] = 0;
+            for (int i = 1; i <= s2.Length; i++)
             {
-                v0[i] = v0[i - 1] + InsertionCost(characterInsDel, s2[i - 1]);
+                rows[v0 + i] = rows[v0 + i - 1] + InsertionCost(characterInsDel, s2[i - 1]);
             }
 
             for (int i = 0; i < s1.Length; i++)
@@ -169,9 +194,9 @@ namespace F23.StringSimilarity
                 // first element of v1 is A[i+1][0]
                 // Edit distance is the cost of deleting characters from s1
                 // to match empty t.
-                v1[0] = v0[0] + deletionCost;
+                rows[v1] = rows[v0] + deletionCost;
 
-                double minv1 = v1[0];
+                double minv1 = rows[v1];
 
                 // use formula to fill in the rest of the row
                 for (int j = 0; j < s2.Length; j++)
@@ -186,13 +211,14 @@ namespace F23.StringSimilarity
 
                     double insertionCost = InsertionCost(characterInsDel, s2j);
 
-                    v1[j + 1] = Math.Min(
-                            v1[j] + insertionCost, // Cost of insertion
+                    double distance = Math.Min(
+                            rows[v1 + j] + insertionCost, // Cost of insertion
                             Math.Min(
-                                    v0[j + 1] + deletionCost, // Cost of deletion
-                                    v0[j] + cost)); // Cost of substitution
+                                    rows[v0 + j + 1] + deletionCost, // Cost of deletion
+                                    rows[v0 + j] + cost)); // Cost of substitution
 
-                    minv1 = Math.Min(minv1, v1[j + 1]);
+                    rows[v1 + j + 1] = distance;
+                    minv1 = Math.Min(minv1, distance);
                 }
 
                 if (minv1 >= limit)
@@ -203,10 +229,11 @@ namespace F23.StringSimilarity
                 // copy v1 (current row) to v0 (previous row) for next iteration
                 // System.arraycopy(v1, 0, v0, 0, v0.length);
                 // Flip references to current and previous row
-                (v0, v1) = (v1, v0); // SSNET Specific: Swap references using tuples instead of temporary
+                // SSNET specific: swap the row offsets
+                (v0, v1) = (v1, v0);
             }
 
-            return v0[s2.Length];
+            return rows[v0 + s2.Length];
         }
 
         private static double InsertionCost(ICharacterInsDel characterInsDel, char c)
