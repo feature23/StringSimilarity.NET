@@ -23,6 +23,7 @@
  */
 
 using System;
+using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using F23.StringSimilarity.Tests.TestUtil;
 using Xunit;
@@ -54,6 +55,42 @@ namespace F23.StringSimilarity.Tests
                 EncodingUtil.Latin1.GetBytes(s2).AsSpan()));
         }
         
+        [InlineData(10)]
+        [InlineData(14)]
+        [InlineData(20)]
+        [InlineData(300)]
+        [Theory]
+        public void TestDistanceLongInputs(int length)
+        {
+            // The matrix has (length + 2) * (length + 2) cells or more, so these sizes
+            // fall on both sides of the stack-allocation threshold.
+            var instance = new Damerau();
+            string a = new string('a', length);
+
+            // The same edits as the short cases above, after a long common prefix.
+            Assert.Equal(1.0, actual: instance.Distance(a + "ABCDEF", a + "ABDCEF"));
+            Assert.Equal(2.0, actual: instance.Distance(a + "ABCDEF", a + "BACDFE"));
+            Assert.Equal(1.0, actual: instance.Distance(a, a + "b"));
+            Assert.Equal(length, actual: instance.Distance(a, new string('b', length)));
+        }
+
+        [Fact]
+        public void TestDistanceWithStalePooledBuffer()
+        {
+            // Long inputs rent the matrix from ArrayPool<int>.Shared. Put an array of
+            // garbage in the pool first, so that a cell read before it is written
+            // would change the result.
+            string s1 = new string('a', 300) + "ABCDEF";
+            string s2 = new string('a', 300) + "BACDFE";
+            int size = (s1.Length + 2) * (s2.Length + 2);
+
+            int[] stale = ArrayPool<int>.Shared.Rent(size);
+            stale.AsSpan().Fill(-1_000_000);
+            ArrayPool<int>.Shared.Return(stale);
+
+            Assert.Equal(2.0, actual: new Damerau().Distance(s1, s2));
+        }
+
         [Fact]
         public void NullEmptyDistanceTest()
         {

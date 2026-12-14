@@ -23,8 +23,10 @@
  */
 
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using F23.StringSimilarity.Interfaces;
+using F23.StringSimilarity.Support;
 // ReSharper disable ForCanBeConvertedToForeach
 // ReSharper disable SuggestVarOrType_Elsewhere
 
@@ -117,19 +119,53 @@ namespace F23.StringSimilarity
             }
 
             // Create the distance matrix H[0 .. s1.length+1][0 .. s2.length+1]
-            int[,] h = new int[s1.Length + 2, s2.Length + 2];
+            // SSNET specific: unlike Levenshtein, the transposition term can look back
+            // to any earlier row, so the whole matrix is needed. It is stored row-major
+            // in a single buffer, stack-allocated when small and rented otherwise.
+            int width = s2.Length + 2;
+            int size = checked((s1.Length + 2) * width);
+
+            if (size <= StackBuffer.MaxLength)
+            {
+                Span<int> h = stackalloc int[size];
+                return DistanceCore(s1, s2, da, inf, h, width);
+            }
+
+            int[] rented = ArrayPool<int>.Shared.Rent(size);
+            try
+            {
+                return DistanceCore(s1, s2, da, inf, rented.AsSpan(0, size), width);
+            }
+            finally
+            {
+                ArrayPool<int>.Shared.Return(rented);
+            }
+        }
+
+        /// <summary>
+        /// Fills in the distance matrix H, stored row-major in <paramref name="h"/>:
+        /// H[i, j] is <c>h[i * width + j]</c>.
+        /// </summary>
+        private static int DistanceCore<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2,
+            Dictionary<T, int> da, int inf, Span<int> h, int width)
+            where T : IEquatable<T>
+        {
+            // H[0, 0] is never assigned below, but the transposition term can read it.
+            // The original matrix was zero-initialized, so it was 0; a rented buffer may
+            // hold values from a previous use, so set it explicitly.
+            h[0] = 0;
 
             // Initialize the left and top edges of H
             for (int i = 0; i <= s1.Length; i++)
             {
-                h[i + 1, 0] = inf;
-                h[i + 1, 1] = i;
+                h[(i + 1) * width] = inf;     // H[i + 1, 0]
+                h[(i + 1) * width + 1] = i;   // H[i + 1, 1]
             }
 
             for (int j = 0; j <= s2.Length; j++)
             {
-                h[0, j + 1] = inf;
-                h[1, j + 1] = j;
+                h[j + 1] = inf;               // H[0, j + 1]
+                h[width + j + 1] = j;         // H[1, j + 1]
             }
 
             // Fill in the distance matrix H
@@ -137,6 +173,8 @@ namespace F23.StringSimilarity
             for (int i = 1; i <= s1.Length; i++)
             {
                 int db = 0;
+                int row = i * width;         // start of H[i, *]
+                int nextRow = row + width;   // start of H[i + 1, *]
 
                 // Look at each character in b
                 for (int j = 1; j <= s2.Length; j++)
@@ -151,18 +189,18 @@ namespace F23.StringSimilarity
                         db = j;
                     }
 
-                    h[i + 1, j + 1] = Min(
-                        h[i, j] + cost,  // Substitution
-                        h[i + 1, j] + 1, // Insertion
-                        h[i, j + 1] + 1, // Deletion
-                        h[i1, j1] + (i - i1 - 1) + 1 + (j - j1 - 1)
+                    h[nextRow + j + 1] = Min(              // H[i + 1, j + 1]
+                        h[row + j] + cost,                 // Substitution: H[i, j]
+                        h[nextRow + j] + 1,                // Insertion: H[i + 1, j]
+                        h[row + j + 1] + 1,                // Deletion: H[i, j + 1]
+                        h[i1 * width + j1] + (i - i1 - 1) + 1 + (j - j1 - 1) // Transposition: H[i1, j1]
                     );
                 }
 
                 da[s1[i - 1]] = i;
             }
 
-            return h[s1.Length + 1, s2.Length + 1];
+            return h[(s1.Length + 1) * width + s2.Length + 1];
         }
 
         private static int Min(int a, int b, int c, int d)
