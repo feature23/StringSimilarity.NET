@@ -5,6 +5,8 @@
 A .NET port of java-string-similarity:
 <https://github.com/tdebatty/java-string-similarity>
 
+Documentation and API reference: <https://feature23.github.io/StringSimilarity.NET/>
+
 ---
 
 **What if your day job was contributing to open-source projects and custom AI solutions &mdash; and you got paid for it?**<br />
@@ -498,3 +500,12 @@ public class Program
 ## License
 
 This code is licensed under the MIT license.
+
+## Building the documentation
+
+The documentation site is built with [docfx](https://dotnet.github.io/docfx/) and published to GitHub Pages on every push to `main`. To build and preview it locally:
+
+```
+dotnet tool restore
+dotnet docfx docs/docfx.json --serve
+```
