@@ -93,7 +93,7 @@ namespace F23.StringSimilarity.Tests
             Assert.Equal(
                 expected: 0.8115,
                 actual: result,
-                precision: 3 //0.001
+                tolerance: 0.001
             );
         }
 
@@ -126,7 +126,7 @@ namespace F23.StringSimilarity.Tests
             var string2 = await ReadResourceFileAsync("11328-1.txt");
             double similarity = cos.Distance(string1, string2);
 
-            Assert.Equal(0.1885, similarity, 3);
+            Assert.Equal(0.1885, similarity, tolerance: 0.001);
         }
 
         [Fact]
