@@ -11,6 +11,9 @@ changelog:
     - title: Breaking Changes
       labels:
         - breaking-change
+    - title: Performance Improvements
+      labels:
+        - performance
     - title: New Features and Enhancements
       labels:
         - enhancement
