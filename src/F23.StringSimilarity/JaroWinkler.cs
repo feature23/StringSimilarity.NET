@@ -23,9 +23,10 @@
  */
 
 using System;
+using System.Buffers;
 using System.Data.SqlTypes;
-using System.Linq;
 using F23.StringSimilarity.Interfaces;
+using F23.StringSimilarity.Support;
 // ReSharper disable SuggestVarOrType_Elsewhere
 // ReSharper disable LoopCanBeConvertedToQuery
 
@@ -137,19 +138,20 @@ namespace F23.StringSimilarity
                 return 1f;
             }
 
-            int[] mtp = Matches(s1, s2);
-            float m = mtp[0];
+            // SSNET specific: Matches returns its results as out parameters instead of an int[4]
+            Matches(s1, s2, out int matches, out int halfTranspositions, out int prefix, out int maxLength);
+            float m = matches;
             if (m == 0)
             {
                 return 0f;
             }
-            double j = ((m / s1.Length + m / s2.Length + (m - mtp[1]) / m))
+            double j = ((m / s1.Length + m / s2.Length + (m - halfTranspositions) / m))
                     / THREE;
             double jw = j;
 
             if (j > threshold)
             {
-                jw = j + Math.Min(JW_COEF, 1.0 / mtp[THREE]) * mtp[2] * (1 - j);
+                jw = j + Math.Min(JW_COEF, 1.0 / maxLength) * prefix * (1 - j);
             }
             return jw;
         }
@@ -204,7 +206,36 @@ namespace F23.StringSimilarity
             where T : IEquatable<T>
             => 1.0 - GetSimilarity(s1, s2, threshold);
 
-        private static int[] Matches<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
+        private static void Matches<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2,
+            out int matches, out int halfTranspositions, out int prefix, out int maxLength)
+            where T : IEquatable<T>
+        {
+            // SSNET specific: one match flag per element of each sequence,
+            // stack-allocated for short inputs, rented otherwise
+            int length = s1.Length + s2.Length;
+
+            if (length <= StackBuffer.MaxLength)
+            {
+                Span<bool> flags = stackalloc bool[length];
+                MatchesCore(s1, s2, flags, out matches, out halfTranspositions, out prefix, out maxLength);
+                return;
+            }
+
+            bool[] rented = ArrayPool<bool>.Shared.Rent(length);
+            try
+            {
+                Span<bool> flags = rented.AsSpan(0, length);
+                flags.Clear(); // rented arrays may hold values from a previous use
+                MatchesCore(s1, s2, flags, out matches, out halfTranspositions, out prefix, out maxLength);
+            }
+            finally
+            {
+                ArrayPool<bool>.Shared.Return(rented);
+            }
+        }
+
+        private static void MatchesCore<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2, Span<bool> flags,
+            out int matches, out int halfTranspositions, out int prefix, out int maxLength)
             where T : IEquatable<T>
         {
             ReadOnlySpan<T> max, min;
@@ -220,12 +251,11 @@ namespace F23.StringSimilarity
             }
             int range = Math.Max(max.Length / 2 - 1, 0);
 
-            //int[] matchIndexes = new int[min.Length];
-            //Arrays.fill(matchIndexes, -1);
-            int[] match_indexes = Enumerable.Repeat(-1, min.Length).ToArray();
-
-            bool[] match_flags = new bool[max.Length];
-            int matches = 0;
+            // SSNET specific: the original tracks the index each element of min matched,
+            // but only whether it matched is ever used, so a flag is enough
+            Span<bool> min_match_flags = flags.Slice(0, min.Length);
+            Span<bool> match_flags = flags.Slice(min.Length, max.Length);
+            matches = 0;
             for (int mi = 0; mi < min.Length; mi++)
             {
                 var c1 = min[mi];
@@ -234,40 +264,39 @@ namespace F23.StringSimilarity
                 {
                     if (!match_flags[xi] && c1.Equals(max[xi]))
                     {
-                        match_indexes[mi] = xi;
+                        min_match_flags[mi] = true;
                         match_flags[xi] = true;
                         matches++;
                         break;
                     }
                 }
             }
-            T[] ms1 = new T[matches];
-            T[] ms2 = new T[matches];
-            for (int i = 0, si = 0; i < min.Length; i++)
-            {
-                if (match_indexes[i] != -1)
-                {
-                    ms1[si] = min[i];
-                    si++;
-                }
-            }
-            for (int i = 0, si = 0; i < max.Length; i++)
-            {
-                if (match_flags[i])
-                {
-                    ms2[si] = max[i];
-                    si++;
-                }
-            }
+
+            // SSNET specific: rather than copying the matched elements of min and max
+            // into two new arrays and comparing those, walk both sequences in step,
+            // pairing the kth matched element of min with the kth matched element of max
             int transpositions = 0;
-            for (int mi = 0; mi < ms1.Length; mi++)
+            for (int mi = 0, xi = 0; mi < min.Length; mi++)
             {
-                if (!ms1[mi].Equals(ms2[mi]))
+                if (!min_match_flags[mi])
+                {
+                    continue;
+                }
+
+                while (!match_flags[xi])
+                {
+                    xi++;
+                }
+
+                if (!min[mi].Equals(max[xi]))
                 {
                     transpositions++;
                 }
+
+                xi++;
             }
-            int prefix = 0;
+
+            prefix = 0;
             for (int mi = 0; mi < min.Length; mi++)
             {
                 if (s1[mi].Equals(s2[mi]))
@@ -279,7 +308,8 @@ namespace F23.StringSimilarity
                     break;
                 }
             }
-            return new[] { matches, transpositions / 2, prefix, max.Length };
+            halfTranspositions = transpositions / 2;
+            maxLength = max.Length;
         }
     }
 }

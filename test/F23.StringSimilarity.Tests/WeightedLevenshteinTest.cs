@@ -85,6 +85,27 @@ namespace F23.StringSimilarity.Tests
             NullEmptyTests.TestDistance(instance);
         }
 
+        [InlineData(254)]
+        [InlineData(255)]
+        [InlineData(256)]
+        [InlineData(300)]
+        [InlineData(1000)]
+        [Theory]
+        public void TestDistanceLongInputs(int length)
+        {
+            // Lengths around and past the stack-allocation threshold, so both
+            // stack-allocated and pooled work buffers are exercised.
+            var instance = new WeightedLevenshtein(new ExampleCharSub());
+            string a = new string('a', length);
+
+            Assert.Equal(0.5, instance.Distance(a + "t", a + "r"), 1);
+            Assert.Equal(1.0, instance.Distance(a, a + "a"), 1);
+            Assert.Equal(3.0, instance.Distance(a, new string('b', length), 3.0), 1);
+
+            // Again, to check that reused pooled buffers give the same result.
+            Assert.Equal(0.5, instance.Distance(a + "t", a + "r"), 1);
+        }
+
         private class ExampleCharSub : ICharacterSubstitution
         {
             public double Cost(char c1, char c2)

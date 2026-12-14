@@ -24,6 +24,7 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using F23.StringSimilarity.Tests.TestUtil;
 using Xunit;
 
@@ -63,6 +64,37 @@ namespace F23.StringSimilarity.Tests
                     EncodingUtil.Latin1.GetBytes(s2).AsSpan()),
                 precision: 6 // 0.000001
             );
+        }
+
+        [InlineData(100)]
+        [InlineData(120)]
+        [InlineData(130)]
+        [InlineData(300)]
+        [InlineData(1000)]
+        [Theory]
+        public void TestSimilarityLongInputs(int length)
+        {
+            // Combined lengths around and past the stack-allocation threshold, so
+            // both stack-allocated and pooled match flags are exercised.
+            var instance = new JaroWinkler();
+
+            // s2 is s1 with the adjacent pair at the midpoint swapped: every element
+            // matches, there is one transposition, and the common prefix is length / 2.
+            string s1 = string.Concat(Enumerable.Repeat("abcdefghij", length / 10));
+            char[] chars = s1.ToCharArray();
+            int mid = length / 2;
+            (chars[mid], chars[mid + 1]) = (chars[mid + 1], chars[mid]);
+            string s2 = new string(chars);
+
+            double jaro = (1.0 + 1.0 + (length - 1.0) / length) / 3;
+            // The prefix bonus is min(0.1, 1 / length) * prefix * (1 - jaro) = (1 - jaro) / 2.
+            double expected = jaro + (1 - jaro) / 2;
+
+            Assert.Equal(expected, actual: instance.Similarity(s1, s2), precision: 6);
+            Assert.Equal(expected, actual: instance.Similarity(s2, s1), precision: 6);
+
+            // Again, to check that reused pooled match flags are cleared.
+            Assert.Equal(expected, actual: instance.Similarity(s1, s2), precision: 6);
         }
 
         [Fact]
