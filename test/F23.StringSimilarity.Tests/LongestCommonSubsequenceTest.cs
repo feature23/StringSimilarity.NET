@@ -56,6 +56,17 @@ namespace F23.StringSimilarity.Tests
         }
         
         [Fact]
+        public void TestLength()
+        {
+            var instance = new LongestCommonSubsequence();
+            // LCS("AGCAT", "GAC") = "GA" or "GC"
+            Assert.Equal(2, instance.Length("AGCAT", "GAC"));
+
+            Assert.Throws<ArgumentNullException>(() => instance.Length(null, "GAC"));
+            Assert.Throws<ArgumentNullException>(() => instance.Length("AGCAT", null));
+        }
+
+        [Fact]
         public void NullEmptyDistanceTest()
         {
             var instance = new LongestCommonSubsequence();

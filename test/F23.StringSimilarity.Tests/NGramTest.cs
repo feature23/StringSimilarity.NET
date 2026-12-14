@@ -61,5 +61,22 @@ namespace F23.StringSimilarity.Tests
             // Again, to check that reused pooled buffers give the same result.
             Assert.Equal(expected, actual: ngram.Distance(a, a + "b"), precision: 6);
         }
+
+        /// <summary>
+        /// When one of the strings is shorter than n, the distance falls back
+        /// to a character-by-character comparison.
+        /// </summary>
+        [Fact]
+        public void TestShortStrings()
+        {
+            var ngram = new NGram(3);
+
+            Assert.Equal(1.0, ngram.Distance("a", "b"));
+            Assert.Equal(1.0, ngram.Distance("ab", "cd"));
+            Assert.Equal(0.5, ngram.Distance("ab", "ac"));
+            // Also cover the "tl < n" side of the condition (s0 is long enough,
+            // s1 is not): the fallback only compares the common prefix.
+            Assert.Equal(0.0, ngram.Distance("abc", "ab"));
+        }
     }
 }

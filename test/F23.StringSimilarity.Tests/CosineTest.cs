@@ -22,6 +22,8 @@
  * THE SOFTWARE.
  */
 
+using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -93,7 +95,7 @@ namespace F23.StringSimilarity.Tests
             Assert.Equal(
                 expected: 0.8115,
                 actual: result,
-                precision: 3 //0.001
+                tolerance: 0.001
             );
         }
 
@@ -126,7 +128,7 @@ namespace F23.StringSimilarity.Tests
             var string2 = await ReadResourceFileAsync("11328-1.txt");
             double similarity = cos.Distance(string1, string2);
 
-            Assert.Equal(0.1885, similarity, 3);
+            Assert.Equal(0.1885, similarity, tolerance: 0.001);
         }
 
         [Fact]
@@ -144,6 +146,36 @@ namespace F23.StringSimilarity.Tests
 
             // Prints 0.516185
             Assert.Equal(0.516185, cosine.Similarity(profile1, profile2), 6);
+        }
+
+        /// <summary>
+        /// Similarity between precomputed profiles.
+        /// </summary>
+        [Fact]
+        public void TestPrecomputedProfiles()
+        {
+            var cos = new Cosine();
+
+            var profile1 = new Dictionary<string, int>
+            {
+                ["AB"] = 1,
+                ["BC"] = 1,
+            };
+
+            var profile2 = new Dictionary<string, int>
+            {
+                ["AB"] = 1,
+                ["BC"] = 1,
+                ["CE"] = 1,
+            };
+
+            double expected = 2.0 / Math.Sqrt(6.0);
+            Assert.Equal(expected, cos.Similarity(profile1, profile2), 5);
+            // Identical profiles have a similarity of 1.
+            var profile1Copy = new Dictionary<string, int>(profile1);
+            Assert.Equal(1.0, cos.Similarity(profile1, profile1Copy), 5);
+            // Also cover the case where the first profile is the larger one.
+            Assert.Equal(expected, cos.Similarity(profile2, profile1), 5);
         }
 
         /// <summary>

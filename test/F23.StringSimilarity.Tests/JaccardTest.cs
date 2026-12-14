@@ -22,6 +22,7 @@
  * THE SOFTWARE.
  */
 
+using System;
 using System.Diagnostics.CodeAnalysis;
 using F23.StringSimilarity.Tests.TestUtil;
 using Xunit;
@@ -73,6 +74,28 @@ namespace F23.StringSimilarity.Tests
             Assert.Equal(expected: 0.0, actual: instance.Similarity("", "AB"));
             Assert.Equal(expected: 0.0, actual: instance.Similarity("AB", "ABCE"));
             Assert.Equal(expected: 1.0, actual: instance.Similarity("AB", "AB"));
+        }
+
+        /// <summary>
+        /// Default constructor (shingle size 3).
+        /// </summary>
+        [Fact]
+        public void TestDefaultK()
+        {
+            var instance = new Jaccard();
+            // ABCD: {ABC, BCD}; ABCE: {ABC, BCE}
+            // => |intersection| / |union| = 1 / 3
+            Assert.Equal(expected: 1.0 / 3.0, actual: instance.Similarity("ABCD", "ABCE"), precision: 5);
+        }
+
+        /// <summary>
+        /// The shingle size must be positive.
+        /// </summary>
+        [Fact]
+        public void TestInvalidK()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new Jaccard(0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new Jaccard(-1));
         }
 
         /// <summary>

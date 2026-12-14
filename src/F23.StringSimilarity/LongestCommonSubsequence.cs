@@ -64,26 +64,6 @@ namespace F23.StringSimilarity
 
         /// <inheritdoc cref="Distance(string, string)"/>
         public static double GetDistance(string s1, string s2)
-            => GetDistance(s1.AsSpan(), s2.AsSpan());
-
-        /// <summary>
-        /// Calculates the distance between two sequences based on their similarity.
-        /// </summary>
-        /// <remarks>The distance is calculated as the sum of the lengths of the two sequences minus twice
-        /// the length of their longest common subsequence.</remarks>
-        /// <typeparam name="T">The type of elements in the sequences. Must implement <see cref="IEquatable{T}"/>.</typeparam>
-        /// <param name="s1">The first sequence to compare. Cannot be empty or null.</param>
-        /// <param name="s2">The second sequence to compare. Cannot be empty or null.</param>
-        /// <returns>A non-negative <see cref="double"/> representing the distance between the two sequences.  Returns 0 if the
-        /// sequences are identical.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="s1"/> or <paramref name="s2"/> is <see langword="null"/>.</exception>
-        public double Distance<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
-            where T : IEquatable<T>
-            => GetDistance(s1, s2);
-
-        /// <inheritdoc cref="Distance{T}(ReadOnlySpan{T}, ReadOnlySpan{T})"/>
-        public static double GetDistance<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
-            where T : IEquatable<T>
         {
             if (s1 == null)
             {
@@ -95,6 +75,27 @@ namespace F23.StringSimilarity
                 throw new ArgumentNullException(nameof(s2));
             }
 
+            return GetDistance(s1.AsSpan(), s2.AsSpan());
+        }
+
+        /// <summary>
+        /// Calculates the distance between two sequences based on their similarity.
+        /// </summary>
+        /// <remarks>The distance is calculated as the sum of the lengths of the two sequences minus twice
+        /// the length of their longest common subsequence.</remarks>
+        /// <typeparam name="T">The type of elements in the sequences. Must implement <see cref="IEquatable{T}"/>.</typeparam>
+        /// <param name="s1">The first sequence to compare.</param>
+        /// <param name="s2">The second sequence to compare.</param>
+        /// <returns>A non-negative <see cref="double"/> representing the distance between the two sequences.  Returns 0 if the
+        /// sequences are identical.</returns>
+        public double Distance<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
+            where T : IEquatable<T>
+            => GetDistance(s1, s2);
+
+        /// <inheritdoc cref="Distance{T}(ReadOnlySpan{T}, ReadOnlySpan{T})"/>
+        public static double GetDistance<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
+            where T : IEquatable<T>
+        {
             if (s1.SequenceEqual(s2))
             {
                 return 0;
@@ -116,19 +117,6 @@ namespace F23.StringSimilarity
 
         /// <inheritdoc cref="Length(string, string)"/>
         public static int GetLength(string s1, string s2)
-            => GetLength(s1.AsSpan(), s2.AsSpan());
-
-        /// <summary>
-        ///  Return the length of Longest Common Subsequence (LCS) between sequences s1
-        ///  and s2.
-        /// </summary>
-        /// <typeparam name="T">The type of elements in the sequences. Must implement <see cref="IEquatable{T}"/>.</typeparam>
-        /// <param name="s1">The first sequence to compare.</param>
-        /// <param name="s2">The second sequence to compare.</param>
-        /// <returns>The length of LCS(s1, s2)</returns>
-        /// <exception cref="ArgumentNullException">If s1 or s2 is null.</exception>
-        public static int GetLength<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
-            where T : IEquatable<T>
         {
             if (s1 == null)
             {
@@ -140,6 +128,20 @@ namespace F23.StringSimilarity
                 throw new ArgumentNullException(nameof(s2));
             }
 
+            return GetLength(s1.AsSpan(), s2.AsSpan());
+        }
+
+        /// <summary>
+        ///  Return the length of Longest Common Subsequence (LCS) between sequences s1
+        ///  and s2.
+        /// </summary>
+        /// <typeparam name="T">The type of elements in the sequences. Must implement <see cref="IEquatable{T}"/>.</typeparam>
+        /// <param name="s1">The first sequence to compare.</param>
+        /// <param name="s2">The second sequence to compare.</param>
+        /// <returns>The length of LCS(s1, s2)</returns>
+        public static int GetLength<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
+            where T : IEquatable<T>
+        {
             /* function LCSLength(X[1..m], Y[1..n])
              C = array(0..m, 0..n)
              for i := 0..m

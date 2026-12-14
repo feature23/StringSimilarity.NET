@@ -106,6 +106,28 @@ namespace F23.StringSimilarity.Tests
             // TODO: regular (non-null/empty) distance tests
         }
         
+        /// <summary>
+        /// The Winkler bonus is only applied when the Jaro similarity is above
+        /// the configured threshold.
+        /// </summary>
+        [Fact]
+        public void TestThreshold()
+        {
+            var instance = new JaroWinkler();
+            // The Jaro similarity of these two strings is 2/3, below the
+            // default threshold of 0.7, so the bonus is not applied.
+            double expected = 2.0 / 3.0;
+            Assert.Equal(expected, instance.Similarity("abcd", "axby"), precision: 5);
+
+            // Same result with an explicit threshold above 2/3.
+            var instance80 = new JaroWinkler(0.8);
+            Assert.Equal(expected, instance80.Similarity("abcd", "axby"), precision: 5);
+
+            // With a threshold below 2/3, the bonus is applied.
+            var instance50 = new JaroWinkler(0.5);
+            Assert.Equal(0.7, instance50.Similarity("abcd", "axby"), precision: 5);
+        }
+
         [Fact]
         public void NullEmptySimilarityTest()
         {

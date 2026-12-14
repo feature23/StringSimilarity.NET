@@ -47,27 +47,6 @@ namespace F23.StringSimilarity
 
         /// <inheritdoc cref="Distance(string, string)"/>
         public static double GetDistance(string s1, string s2)
-            => GetDistance(s1.AsSpan(), s2.AsSpan());
-
-        /// <summary>
-        /// Calculates the normalized distance between two sequences of elements.
-        /// </summary>
-        /// <remarks>The distance is normalized by the length of the longer sequence. This ensures the
-        /// result is always in the range [0.0, 1.0], where 0.0 indicates identical sequences and 1.0 indicates
-        /// maximum dissimilarity.</remarks>
-        /// <typeparam name="T">The type of elements in the sequences. Must implement <see cref="IEquatable{T}"/>.</typeparam>
-        /// <param name="s1">The first sequence to compare. Cannot be empty or null.</param>
-        /// <param name="s2">The second sequence to compare. Cannot be empty or null.</param>
-        /// <returns>A double value representing the normalized distance between the two sequences.  Returns 0.0 if the sequences
-        /// are equal or both are empty.</returns>
-        /// <exception cref="ArgumentNullException">Thrown if <paramref name="s1"/> or <paramref name="s2"/> is null.</exception>
-        public double Distance<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
-            where T : IEquatable<T>
-            => GetDistance(s1, s2);
-
-        /// <inheritdoc cref="Distance{T}(ReadOnlySpan{T}, ReadOnlySpan{T})"/>
-        public static double GetDistance<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
-            where T : IEquatable<T>
         {
             if (s1 == null)
             {
@@ -79,17 +58,34 @@ namespace F23.StringSimilarity
                 throw new ArgumentNullException(nameof(s2));
             }
 
+            return GetDistance(s1.AsSpan(), s2.AsSpan());
+        }
+
+        /// <summary>
+        /// Calculates the normalized distance between two sequences of elements.
+        /// </summary>
+        /// <remarks>The distance is normalized by the length of the longer sequence. This ensures the
+        /// result is always in the range [0.0, 1.0], where 0.0 indicates identical sequences and 1.0 indicates
+        /// maximum dissimilarity.</remarks>
+        /// <typeparam name="T">The type of elements in the sequences. Must implement <see cref="IEquatable{T}"/>.</typeparam>
+        /// <param name="s1">The first sequence to compare.</param>
+        /// <param name="s2">The second sequence to compare.</param>
+        /// <returns>A double value representing the normalized distance between the two sequences.  Returns 0.0 if the sequences
+        /// are equal or both are empty.</returns>
+        public double Distance<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
+            where T : IEquatable<T>
+            => GetDistance(s1, s2);
+
+        /// <inheritdoc cref="Distance{T}(ReadOnlySpan{T}, ReadOnlySpan{T})"/>
+        public static double GetDistance<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2)
+            where T : IEquatable<T>
+        {
             if (s1.SequenceEqual(s2))
             {
                 return 0.0;
             }
 
             int m_len = Math.Max(s1.Length, s2.Length);
-
-            if (m_len == 0)
-            {
-                return 0.0;
-            }
 
             return Levenshtein.GetDistance(s1, s2) / m_len;
         }
