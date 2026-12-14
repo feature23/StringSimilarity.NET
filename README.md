@@ -306,7 +306,7 @@ max = n + m
 
 LCS distance is equivalent to Levenshtein distance when only insertion and deletion is allowed (no substitution), or when the cost of the substitution is the double of the cost of an insertion or deletion.
 
-This class implements the dynamic programming approach, which has a space requirement O(m.n), and computation cost O(m.n).
+This class implements the dynamic programming approach, with only 2 rows of data. The space requirement is thus O(m), and the computation cost is O(m.n).
 
 In "Length of Maximal Common Subsequences", K.S. Larsen proposed an algorithm that computes the length of LCS in time O(log(m).log(n)). But the algorithm has a memory requirement O(m.n²) and was thus not implemented here.
 

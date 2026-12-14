@@ -23,7 +23,9 @@
  */
 
 using System;
+using System.Buffers;
 using F23.StringSimilarity.Interfaces;
+using F23.StringSimilarity.Support;
 // ReSharper disable SuggestVarOrType_Elsewhere
 
 namespace F23.StringSimilarity
@@ -43,8 +45,9 @@ namespace F23.StringSimilarity
     /// deletion is allowed (no substitution), or when the cost of the substitution
     /// is the double of the cost of an insertion or deletion.
     ///
-    /// ! This class currently implements the dynamic programming approach, which has
-    /// a space requirement O(m * n)!
+    /// This class implements the dynamic programming approach, which runs in
+    /// O(m * n). Only 2 rows of the matrix are kept, so the space requirement is
+    /// O(m).
     /// </summary>
     public class LongestCommonSubsequence : IStringDistance, ISpanDistance
     {
@@ -156,37 +159,64 @@ namespace F23.StringSimilarity
              C[i,j] := max(C[i,j-1], C[i-1,j])
              return C[m,n]
              */
+            // SSNET specific: row i of C only depends on row i - 1, so keep just those
+            // two rows instead of the whole matrix. The rows are stack-allocated for
+            // short inputs and rented otherwise.
+            int length = s2.Length + 1;
+
+            if (length <= StackBuffer.MaxLength)
+            {
+                Span<int> previous = stackalloc int[length];
+                Span<int> current = stackalloc int[length];
+                return GetLengthCore(s1, s2, previous, current);
+            }
+
+            int[] rented = ArrayPool<int>.Shared.Rent(length * 2);
+            try
+            {
+                return GetLengthCore(s1, s2, rented.AsSpan(0, length), rented.AsSpan(length, length));
+            }
+            finally
+            {
+                ArrayPool<int>.Shared.Return(rented);
+            }
+        }
+
+        private static int GetLengthCore<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2, Span<int> previous, Span<int> current)
+            where T : IEquatable<T>
+        {
             int s1_length = s1.Length;
             int s2_length = s2.Length;
 
-            int[,] c = new int[s1_length + 1, s2_length + 1];
-
-            for (int i = 0; i <= s1_length; i++)
-            {
-                c[i, 0] = 0;
-            }
-
-            for (int j = 0; j <= s2_length; j++)
-            {
-                c[0, j] = 0;
-            }
+            // previous is row 0: C[0,j] = 0
+            // (a rented buffer may hold values from a previous use, so always clear it)
+            previous.Clear();
 
             for (int i = 1; i <= s1_length; i++)
             {
+                // C[i,0] = 0
+                current[0] = 0;
+
                 for (int j = 1; j <= s2_length; j++)
                 {
                     if (s1[i - 1].Equals(s2[j - 1]))
                     {
-                        c[i, j] = c[i - 1, j - 1] + 1;
+                        current[j] = previous[j - 1] + 1;
                     }
                     else
                     {
-                        c[i, j] = Math.Max(c[i, j - 1], c[i - 1, j]);
+                        current[j] = Math.Max(current[j - 1], previous[j]);
                     }
                 }
+
+                // The row just computed becomes the previous row
+                Span<int> temp = previous;
+                previous = current;
+                current = temp;
             }
 
-            return c[s1_length, s2_length];
+            // After the last swap, previous holds row s1_length
+            return previous[s2_length];
         }
     }
 }

@@ -75,6 +75,30 @@ namespace F23.StringSimilarity.Tests
             );
         }
         
+        [InlineData(252)]
+        [InlineData(253)]
+        [InlineData(254)]
+        [InlineData(300)]
+        [InlineData(1000)]
+        [Theory]
+        public void TestDistanceLongInputs(int length)
+        {
+            // Lengths around and past the stack-allocation threshold, so both
+            // stack-allocated and pooled rows are exercised.
+            var instance = new OptimalStringAlignment();
+            string a = new string('a', length);
+
+            // The same edits as the short cases above, after a long common prefix,
+            // so the transposition check reads two rows back late in the input.
+            Assert.Equal(1.0, actual: instance.Distance(a + "xy", a + "yx"));
+            Assert.Equal(3.0, actual: instance.Distance(a + "CA", a + "ABC"));
+            Assert.Equal(1.0, actual: instance.Distance(a, a + "b"));
+            Assert.Equal(length, actual: instance.Distance(a, new string('b', length)));
+
+            // Again, to check that reused pooled rows give the same result.
+            Assert.Equal(3.0, actual: instance.Distance(a + "CA", a + "ABC"));
+        }
+
         [Fact]
         public void NullEmptyDistanceTest()
         {

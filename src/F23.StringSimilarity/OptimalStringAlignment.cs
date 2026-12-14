@@ -23,7 +23,9 @@
  */
 
 using System;
+using System.Buffers;
 using F23.StringSimilarity.Interfaces;
+using F23.StringSimilarity.Support;
 // ReSharper disable SuggestVarOrType_Elsewhere
 // ReSharper disable TooWideLocalVariableScope
 
@@ -108,24 +110,62 @@ namespace F23.StringSimilarity
                 return n;
             }
 
-            // Create the distance matrix H[0 .. s1.length+1][0 .. s2.length+1]
-            int[,] d = new int[n + 2, m + 2];
+            // SSNET specific: row i of the distance matrix only depends on rows i - 1
+            // and i - 2 (for transpositions), so keep just those three rows instead of
+            // the whole matrix. The rows are stack-allocated for short inputs and
+            // rented otherwise.
+            int length = m + 1;
 
-            //initialize top row and leftmost column
-            for (int i = 0; i <= n; i++)
+            if (length <= StackBuffer.MaxLength)
             {
-                d[i, 0] = i;
+                Span<int> twoBack = stackalloc int[length];
+                Span<int> previous = stackalloc int[length];
+                Span<int> current = stackalloc int[length];
+                return DistanceCore(s1, s2, twoBack, previous, current);
             }
+
+            int[] rented = ArrayPool<int>.Shared.Rent(length * 3);
+            try
+            {
+                return DistanceCore(s1, s2,
+                    rented.AsSpan(0, length),
+                    rented.AsSpan(length, length),
+                    rented.AsSpan(length * 2, length));
+            }
+            finally
+            {
+                ArrayPool<int>.Shared.Return(rented);
+            }
+        }
+
+        /// <summary>
+        /// Computes the OSA distance using three rows of the distance matrix.
+        /// </summary>
+        /// <param name="s1">The first sequence (not empty).</param>
+        /// <param name="s2">The second sequence (not empty).</param>
+        /// <param name="twoBack">Work row for d[i - 2]; need not be initialized.</param>
+        /// <param name="previous">Work row for d[i - 1]; need not be initialized.</param>
+        /// <param name="current">Work row for d[i]; need not be initialized.</param>
+        private static int DistanceCore<T>(ReadOnlySpan<T> s1, ReadOnlySpan<T> s2,
+            Span<int> twoBack, Span<int> previous, Span<int> current)
+            where T : IEquatable<T>
+        {
+            int n = s1.Length, m = s2.Length;
+
+            //initialize top row: d[0, j] = j
             for (int j = 0; j <= m; j++)
             {
-                d[0, j] = j;
+                previous[j] = j;
             }
 
-            //fill the distance matrix
+            //fill the distance matrix, one row at a time
             int cost;
 
             for (int i = 1; i <= n; i++)
             {
+                //leftmost column: d[i, 0] = i
+                current[0] = i;
+
                 for (int j = 1; j <= m; j++)
                 {
                     //if s1[i - 1] = s2[j - 1] then cost = 0, else cost = 1
@@ -136,24 +176,33 @@ namespace F23.StringSimilarity
                         cost = 0;
                     }
 
-                    d[i, j] = Min(
-                            d[i - 1, j - 1] + cost, // substitution
-                            d[i, j - 1] + 1,        // insertion
-                            d[i - 1, j] + 1         // deletion
+                    current[j] = Min(
+                            previous[j - 1] + cost, // substitution
+                            current[j - 1] + 1,     // insertion
+                            previous[j] + 1         // deletion
                     );
 
                     //transposition check
+                    //(twoBack is only read when i > 1, by which point it holds d[i - 2])
                     if (i > 1 && j > 1
                             && s1[i - 1].Equals(s2[j - 2])
                             && s1[i - 2].Equals(s2[j - 1])
                         )
                     {
-                        d[i, j] = Math.Min(d[i, j], d[i - 2, j - 2] + cost);
+                        current[j] = Math.Min(current[j], twoBack[j - 2] + cost);
                     }
                 }
+
+                // Rotate the rows: d[i - 1] becomes d[i - 2], d[i] becomes d[i - 1],
+                // and the old d[i - 2] is reused for the next row
+                Span<int> temp = twoBack;
+                twoBack = previous;
+                previous = current;
+                current = temp;
             }
 
-            return d[n, m];
+            // After the last rotation, previous holds row n
+            return previous[m];
         }
 
         private static int Min(int a, int b, int c)
